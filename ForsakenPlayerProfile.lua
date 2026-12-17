@@ -50,6 +50,7 @@ do
         pcall(function() c0:Disconnect() end)
         getgenv().__PI_FIT_CONN = nil
     end
+    getgenv().__PI_FADERS = nil
 end
 
 local function hasMarker(fn, depth, seen)
@@ -450,6 +451,7 @@ do
     end
 end
 local SECTION_LIST = nil
+local SECTION_ONBUILT = nil
 
 local function beginSections(side)
     SECTION_SIDE = side or "L"
@@ -505,7 +507,7 @@ local function bindCanvas(scroll, layout)
     end)
 end
 
-local function makeSection(parent, title, order)
+local function makeSection(parent, title, order, builder)
     local sec = Instance.new("Frame")
     sec.BackgroundTransparency = 1
     sec.BorderSizePixel = 0
@@ -561,8 +563,10 @@ local function makeSection(parent, title, order)
     local function paintHead()
         head.Text = "◆ " .. title .. (collapsed and "  ＋" or "  －")
     end
+    local ensureBuilt
     local function setCollapsed(v)
         collapsed = v and true or false
+        if not collapsed and ensureBuilt then ensureBuilt() end
         body.Visible = not collapsed
         paintHead()
     end
@@ -976,7 +980,17 @@ local function makeSection(parent, title, order)
         lastKind, lastLabel, lastColor = nil, nil, nil
     end
 
-    return addRow, addCharRow, addKeyRow, addQuestRow, addKV, addSub, sec, addToggle, addBlock, addButton, addItem, body, clearRows
+    local built = false
+    ensureBuilt = function()
+        if built then return end
+        built = true
+        if builder then
+            builder(addRow, addCharRow, addKeyRow, addQuestRow, addKV, addSub, addToggle, addBlock, addButton, addItem, clearRows)
+        end
+        if SECTION_ONBUILT then pcall(SECTION_ONBUILT, sec) end
+    end
+
+    return addRow, addCharRow, addKeyRow, addQuestRow, addKV, addSub, sec, addToggle, addBlock, addButton, addItem, body, clearRows, ensureBuilt
 end
 
 local LocalizationService = game:GetService("LocalizationService")
@@ -1193,9 +1207,9 @@ local function buildRight(o, p, pd)
     local b = side:FindFirstChild("BodyFrame")
     if not b then side:Destroy() return end
     local show = b:FindFirstChild("ShowcaseSelectFrame")
+    if show then show:Destroy() end
     local bg = b:FindFirstChild("BackgroundSelectFrame")
-    if show then show.Visible = false end
-    if bg then bg.Visible = false end
+    if bg then bg:Destroy() end
 
     local hf = b:FindFirstChild("HeaderFrame")
     local hl = hf and hf:FindFirstChild("TextFrame")
@@ -1236,9 +1250,8 @@ local function buildRight(o, p, pd)
     local eq = pd:FindFirstChild("Equipped")
     local pur = pd:FindFirstChild("Purchased")
 
-    do
+    makeSection(s, "旧版里程碑", nextOrder(), function(addRow, _, addKeyRow)
         local ad = pd:FindFirstChild("AchievementsData")
-        local addRow, _, addKeyRow = makeSection(s, "旧版里程碑", nextOrder())
         local cnt = 0
         if ad then
             local items = {}
@@ -1258,10 +1271,9 @@ local function buildRight(o, p, pd)
             end
         end
         if cnt == 0 then addRow("无") end
-    end
+    end)
 
-    do
-        local addRow, _, addKeyRow, _, addKV = makeSection(s, "已装备表情", nextOrder())
+    makeSection(s, "已装备表情", nextOrder(), function(addRow, _, addKeyRow, _, addKV)
         local list = slotsOf(V(eq, "Emotes"))
         if #list == 0 then
             addRow("无")
@@ -1270,10 +1282,9 @@ local function buildRight(o, p, pd)
                 addKV("槽位 " .. it.slot, trText(emoteInfo(it.name)))
             end
         end
-    end
+    end)
 
-    do
-        local addRow, _, addKeyRow, _, addKV = makeSection(s, "已装备贴纸", nextOrder())
+    makeSection(s, "已装备贴纸", nextOrder(), function(addRow, _, addKeyRow, _, addKV)
         local packName = V(eq, "StickerPack")
         local list = slotsOf(V(eq, "EmoteStickers"))
         if #list == 0 then
@@ -1283,10 +1294,9 @@ local function buildRight(o, p, pd)
                 addKV("槽位 " .. it.slot, trText(stickerInfo(it.name, packName)))
             end
         end
-    end
+    end)
 
-    do
-        local addRow, _, addKeyRow, _, addKV = makeSection(s, "额外表情", nextOrder())
+    makeSection(s, "额外表情", nextOrder(), function(addRow, _, addKeyRow, _, addKV)
         local list = slotsOf(V(eq, "ExtraEmotes"))
         if #list == 0 then
             addRow("无")
@@ -1295,10 +1305,9 @@ local function buildRight(o, p, pd)
                 addKV("槽位 " .. it.slot, trText(emoteInfo(it.name)))
             end
         end
-    end
+    end)
 
-    do
-        local addRow, _, addKeyRow, _, addKV = makeSection(s, "额外贴纸", nextOrder())
+    makeSection(s, "额外贴纸", nextOrder(), function(addRow, _, addKeyRow, _, addKV)
         local packName = V(eq, "StickerPack")
         local list = slotsOf(V(eq, "ExtraEmoteStickers"))
         if #list == 0 then
@@ -1308,10 +1317,9 @@ local function buildRight(o, p, pd)
                 addKV("槽位 " .. it.slot, trText(stickerInfo(it.name, packName)))
             end
         end
-    end
+    end)
 
-    do
-        local addRow, _, addKeyRow, _, addKV = makeSection(s, "贴纸包", nextOrder())
+    makeSection(s, "贴纸包", nextOrder(), function(addRow, _, addKeyRow, _, addKV)
         local packName = V(eq, "StickerPack")
         if type(packName) ~= "string" or packName == "" then packName = "Default" end
         addKV("当前装备", trText(packName))
@@ -1324,11 +1332,10 @@ local function buildRight(o, p, pd)
             end
             addKV("包含贴纸", table.concat(names, "、"))
         end
-    end
+    end)
 
-    do
+    makeSection(s, "游戏设置", nextOrder(), function(addRow, _, addKeyRow, _, addKV, addSub)
         local st = pd:FindFirstChild("Settings")
-        local addRow, _, addKeyRow, _, addKV, addSub = makeSection(s, "游戏设置", nextOrder())
         if not st then
             addRow("无")
         else
@@ -1378,83 +1385,91 @@ local function buildRight(o, p, pd)
 
             addGroup("MobileKeybinds")
         end
-    end
+    end)
 
     do
         local sk = pur and pur:FindFirstChild("Skins")
-        local entries = {}
-        if sk then
-            for _, v in ipairs(sk:GetChildren()) do
-                local dn, char = skinInfo(v.Name)
-                local label = trText(dn or v.Name)
-                if char then label = label .. "（" .. zhName(char) .. "）" end
-                entries[#entries + 1] = { label = label, id = v.Name }
+        local n = sk and #sk:GetChildren() or 0
+        makeSection(s, "拥有的皮肤（" .. n .. "）", nextOrder(), function(addRow, _, _, _, _, _, _, _, _, addItem)
+            local entries = {}
+            if sk then
+                for _, v in ipairs(sk:GetChildren()) do
+                    local dn, char = skinInfo(v.Name)
+                    local label = trText(dn or v.Name)
+                    if char then label = label .. "（" .. zhName(char) .. "）" end
+                    entries[#entries + 1] = { label = label, id = v.Name }
+                end
             end
-        end
-        table.sort(entries, function(a, b2) return a.label < b2.label end)
-        local addRow, _, addKeyRow, _, addKV, _, _, _, _, _, addItem = makeSection(s, "拥有的皮肤（" .. #entries .. "）", nextOrder())
-        if #entries == 0 then
-            addRow("无")
-        else
-            for _, it in ipairs(entries) do
-                addItem(it.label)
+            table.sort(entries, function(a, b2) return a.label < b2.label end)
+            if #entries == 0 then
+                addRow("无")
+            else
+                for _, it in ipairs(entries) do
+                    addItem(it.label)
+                end
             end
-        end
+        end)
     end
 
     do
         local f = pur and pur:FindFirstChild("Emotes")
-        local entries = {}
-        if f then
-            for _, v in ipairs(f:GetChildren()) do
-                entries[#entries + 1] = { label = trText(emoteInfo(v.Name)), id = v.Name }
+        local n = f and #f:GetChildren() or 0
+        makeSection(s, "拥有的表情（" .. n .. "）", nextOrder(), function(addRow, _, _, _, _, _, _, _, _, addItem)
+            local entries = {}
+            if f then
+                for _, v in ipairs(f:GetChildren()) do
+                    entries[#entries + 1] = { label = trText(emoteInfo(v.Name)), id = v.Name }
+                end
             end
-        end
-        table.sort(entries, function(a, b2) return a.label < b2.label end)
-        local addRow, _, addKeyRow, _, addKV, _, _, _, _, _, addItem = makeSection(s, "拥有的表情（" .. #entries .. "）", nextOrder())
-        if #entries == 0 then
-            addRow("无")
-        else
-            for _, it in ipairs(entries) do
-                addItem(it.label)
+            table.sort(entries, function(a, b2) return a.label < b2.label end)
+            if #entries == 0 then
+                addRow("无")
+            else
+                for _, it in ipairs(entries) do
+                    addItem(it.label)
+                end
             end
-        end
+        end)
     end
 
     do
         local f = pur and pur:FindFirstChild("Messages")
-        local entries = {}
-        if f then
-            for _, v in ipairs(f:GetChildren()) do
-                entries[#entries + 1] = { label = trText(v.Name), count = #v:GetChildren() }
+        local n = f and #f:GetChildren() or 0
+        makeSection(s, "拥有的贴纸包（" .. n .. "）", nextOrder(), function(addRow, _, _, _, addKV)
+            local entries = {}
+            if f then
+                for _, v in ipairs(f:GetChildren()) do
+                    entries[#entries + 1] = { label = trText(v.Name), count = #v:GetChildren() }
+                end
             end
-        end
-        local addRow, _, addKeyRow, _, addKV = makeSection(s, "拥有的贴纸包（" .. #entries .. "）", nextOrder())
-        if #entries == 0 then
-            addRow("无")
-        else
-            for _, it in ipairs(entries) do
-                addKV(it.label, it.count .. " 张贴纸")
+            if #entries == 0 then
+                addRow("无")
+            else
+                for _, it in ipairs(entries) do
+                    addKV(it.label, it.count .. " 张贴纸")
+                end
             end
-        end
+        end)
     end
 
     do
         local f = pur and pur:FindFirstChild("Gamepasses")
-        local entries = {}
-        if f then
-            for _, v in ipairs(f:GetChildren()) do
-                entries[#entries + 1] = trText(productName(v.Name))
+        local n = f and #f:GetChildren() or 0
+        makeSection(s, "拥有的通行证（" .. n .. "）", nextOrder(), function(addRow, _, _, _, addKV)
+            local entries = {}
+            if f then
+                for _, v in ipairs(f:GetChildren()) do
+                    entries[#entries + 1] = trText(productName(v.Name))
+                end
             end
-        end
-        local addRow, _, addKeyRow, _, addKV = makeSection(s, "拥有的通行证（" .. #entries .. "）", nextOrder())
-        if #entries == 0 then
-            addRow("无")
-        else
-            for _, nm in ipairs(entries) do
-                addKV(nm, "已拥有")
+            if #entries == 0 then
+                addRow("无")
+            else
+                for _, nm in ipairs(entries) do
+                    addKV(nm, "已拥有")
+                end
             end
-        end
+        end)
     end
 
     do
@@ -1468,14 +1483,15 @@ local function buildRight(o, p, pd)
                 end
             end
         end
-        local addRow, _, addKeyRow, _, addKV = makeSection(s, "拥有的卡包与横幅（" .. #parts .. "）", nextOrder())
-        if #parts == 0 then
-            addRow("无")
-        else
-            for _, nm in ipairs(parts) do
-                addRow(nm)
+        makeSection(s, "拥有的卡包与横幅（" .. #parts .. "）", nextOrder(), function(addRow)
+            if #parts == 0 then
+                addRow("无")
+            else
+                for _, nm in ipairs(parts) do
+                    addRow(nm)
+                end
             end
-        end
+        end)
     end
 
     local cb = hf and hf:FindFirstChild("CloseButton")
@@ -1573,6 +1589,29 @@ local function applyProfileFit(o)
     reg[key] = conns
 end
 
+local function trackFaderRoot(fader, root, o)
+    if not fader or type(fader._roots) ~= "table" or not root then return end
+    if fader._roots[root] then return end
+    pcall(function() fader:Track(root) end)
+    local nativeRoot = o:FindFirstChild("BodyFrame")
+    local nrec = nativeRoot and fader._roots[nativeRoot]
+    local run = nrec and nrec.Run
+    if run and type(run.Roots) == "table" then
+        local rec = fader._roots[root]
+        if rec and rec.Run ~= run then
+            local alpha = nrec.Alpha or 0
+            rec.Run = run
+            table.insert(run.Roots, root)
+            rec.Alpha = alpha
+            for _, slot in ipairs(rec.Slots) do
+                if slot.Base ~= 1 then
+                    slot.Item[slot.Property] = slot.Base + (1 - slot.Base) * alpha
+                end
+            end
+        end
+    end
+end
+
 local function attachProfileFade(o)
     if isStale() or not o.Parent then return end
     local profMod = R.Modules:FindFirstChild("Utilities")
@@ -1593,77 +1632,13 @@ local function attachProfileFade(o)
     end
     if not fader or type(fader._roots) ~= "table" then return end
 
-    local roots = {}
+    local fm = getgenv().__PI_FADERS
+    if type(fm) ~= "table" then fm = {}; getgenv().__PI_FADERS = fm end
+    fm[tostring(o)] = fader
+
     for _, n in ipairs({"PlayerInfoLeft", "PlayerInfoRight"}) do
-        local r = o:FindFirstChild(n)
-        if r then roots[#roots + 1] = r end
+        trackFaderRoot(fader, o:FindFirstChild(n), o)
     end
-    if #roots == 0 then return end
-
-    for _, r in ipairs(roots) do
-        if not fader._rootOf[r] then
-            pcall(function() fader:Track(r) end)
-        end
-    end
-
-    local nativeRoot = o:FindFirstChild("BodyFrame")
-    local nrec = nativeRoot and fader._roots[nativeRoot]
-    local run = nrec and nrec.Run
-    if run and type(run.Roots) == "table" then
-        local alpha = nrec.Alpha or 0
-        for _, r in ipairs(roots) do
-            local rec = fader._roots[r]
-            if rec and rec.Run ~= run then
-                rec.Run = run
-                table.insert(run.Roots, r)
-                rec.Alpha = alpha
-                for _, slot in ipairs(rec.Slots) do
-                    if slot.Base ~= 1 then
-                        slot.Item[slot.Property] = slot.Base + (1 - slot.Base) * alpha
-                    end
-                end
-            end
-        end
-    end
-end
-
-local function startLive(o, watches)
-    local key = tostring(o)
-    local reg = getgenv().__PI_LIVE_REG
-    if type(reg) ~= "table" then
-        reg = {}
-        getgenv().__PI_LIVE_REG = reg
-    end
-    if type(reg[key]) == "table" then
-        for _, c in ipairs(reg[key]) do pcall(function() c:Disconnect() end) end
-        reg[key] = nil
-    end
-    local conns = {}
-    for _, w in ipairs(watches) do
-        if w.attr then
-            if w.inst then
-                local c = w.inst:GetAttributeChangedSignal(w.attr):Connect(function()
-                    if isStale() then return end
-                    pcall(w.cb)
-                end)
-                conns[#conns + 1] = c
-            end
-        elseif w.inst and w.inst:IsA("ValueBase") then
-            local c = w.inst:GetPropertyChangedSignal("Value"):Connect(function()
-                if isStale() then return end
-                pcall(w.cb)
-            end)
-            conns[#conns + 1] = c
-        end
-    end
-    conns[#conns + 1] = o.Destroying:Connect(function()
-        local rg = getgenv().__PI_LIVE_REG
-        if type(rg) == "table" and rg[key] then
-            for _, c in ipairs(rg[key]) do pcall(function() c:Disconnect() end) end
-            rg[key] = nil
-        end
-    end)
-    reg[key] = conns
 end
 
 local function applyProfile(o)
@@ -1680,17 +1655,34 @@ local function applyProfile(o)
     local st = pd:FindFirstChild("Stats")
     local pur = pd:FindFirstChild("Purchased")
 
-    local liveWatches = {}
+    local liveKey = tostring(o)
+    local liveConns = {}
+    do
+        local reg = getgenv().__PI_LIVE_REG
+        if type(reg) ~= "table" then reg = {}; getgenv().__PI_LIVE_REG = reg end
+        if type(reg[liveKey]) == "table" then
+            for _, c in ipairs(reg[liveKey]) do pcall(function() c:Disconnect() end) end
+        end
+        reg[liveKey] = liveConns
+    end
     local function setText(lbl, txt)
         if lbl and lbl.Text ~= txt then lbl.Text = txt end
     end
     local function watchValue(inst, cb)
         if inst and inst:IsA("ValueBase") then
-            liveWatches[#liveWatches + 1] = { inst = inst, cb = cb }
+            liveConns[#liveConns + 1] = inst:GetPropertyChangedSignal("Value"):Connect(function()
+                if isStale() then return end
+                pcall(cb)
+            end)
         end
     end
     local function watchAttr(inst, attr, cb)
-        liveWatches[#liveWatches + 1] = { inst = inst, attr = attr, cb = cb }
+        if inst then
+            liveConns[#liveConns + 1] = inst:GetAttributeChangedSignal(attr):Connect(function()
+                if isStale() then return end
+                pcall(cb)
+            end)
+        end
     end
 
     nativeSide.Visible = false
@@ -1717,14 +1709,20 @@ local function applyProfile(o)
     if not b then side:Destroy() return end
 
     local show = b:FindFirstChild("ShowcaseSelectFrame")
+    if show then show:Destroy() end
     local bg = b:FindFirstChild("BackgroundSelectFrame")
-    if show then show.Visible = false end
-    if bg then bg.Visible = false end
+    if bg then bg:Destroy() end
 
     for _, c in ipairs(b:GetChildren()) do
         if c:IsA("ScrollingFrame") then
             pcall(function() c:Destroy() end)
         end
+    end
+
+    SECTION_ONBUILT = function(sec)
+        local fm = getgenv().__PI_FADERS
+        local fader = type(fm) == "table" and fm[tostring(o)] or nil
+        if fader then trackFaderRoot(fader, sec, o) end
     end
 
     beginSections("L")
@@ -1757,8 +1755,7 @@ local function applyProfile(o)
     local hl = tf and tf:FindFirstChild("HeaderLabel")
     if hl then hl.Text = "玩家信息" end
 
-    do
-        local addRow, _, addKeyRow = makeSection(s, "账户", nextOrder())
+    makeSection(s, "账户", nextOrder(), function(_, _, addKeyRow)
         local function devText()
             local dev = p:GetAttribute("Device")
             return ({ PC = "电脑", Mobile = "手机/平板", Console = "主机", Tablet = "手机/平板" })[dev] or tostring(dev or "未知")
@@ -1795,10 +1792,9 @@ local function applyProfile(o)
         if moneyVal then watchValue(moneyVal, function() setText(moneyLbl, n(moneyVal.Value) .. "$") end) end
         if rbxVal then watchValue(rbxVal, function() setText(rbxLbl, n(rbxVal.Value) .. " R$") end) end
         if netVal then watchValue(netVal, function() setText(netLbl, n(netVal.Value) .. "$") end) end
-    end
+    end)
 
-    do
-        local _, _, addKeyRow = makeSection(s, "战绩", nextOrder())
+    makeSection(s, "战绩", nextOrder(), function(_, _, addKeyRow)
         local ks = st and st:FindFirstChild("KillerStats")
         local ss = st and st:FindFirstChild("SurvivorStats")
         local kw = V(ks, "KillerWins") or 0
@@ -1842,11 +1838,12 @@ local function applyProfile(o)
             ss and ss:FindFirstChild("ObjectivesCompleted"),
         }
         for i = 1, 6 do watchValue(statVals[i], refreshStats) end
-    end
+    end)
 
     for _, tag in ipairs({"Killers", "Survivors"}) do
-        local addRow, addCharRow = makeSection(s, tag == "Killers" and "杀手等级" or "幸存者等级", nextOrder())
-        local folder = pur and pur:FindFirstChild(tag)
+        local tagName = tag
+        makeSection(s, tagName == "Killers" and "杀手等级" or "幸存者等级", nextOrder(), function(addRow, addCharRow)
+        local folder = pur and pur:FindFirstChild(tagName)
         if folder then
             local list = {}
             for _, v in ipairs(folder:GetChildren()) do
@@ -1877,6 +1874,7 @@ local function applyProfile(o)
         else
             addRow("无")
         end
+    end)
     end
 
     local ec = pd:FindFirstChild("EventCurrency")
@@ -1890,30 +1888,30 @@ local function applyProfile(o)
             if #numbers > 0 then
                 anyEvent = true
                 local title = EVENT_NAMES[evFolder.Name] or evFolder.Name
-                local _, _, addKeyRow = makeSection(s, title .. " 活动", nextOrder())
-                local hints = FIELD_HINTS[evFolder.Name] or {}
-                for _, v in ipairs(numbers) do
-                    if v.Name == "SnowmanClaimedAt" then
-                    else
-                        local val = v
-                        local _, valLbl = addKeyRow(FIELD_NAMES[val.Name] or val.Name, n(val.Value), 0.36)
-                        watchValue(val, function() setText(valLbl, n(val.Value)) end)
+                makeSection(s, title .. " 活动", nextOrder(), function(_, _, addKeyRow)
+                    local hints = FIELD_HINTS[evFolder.Name] or {}
+                    for _, v in ipairs(numbers) do
+                        if v.Name == "SnowmanClaimedAt" then
+                        else
+                            local val = v
+                            local _, valLbl = addKeyRow(FIELD_NAMES[val.Name] or val.Name, n(val.Value), 0.36)
+                            watchValue(val, function() setText(valLbl, n(val.Value)) end)
+                        end
                     end
-                end
+                end)
             end
         end
     end
     if not anyEvent then
-        local addRow = makeSection(s, "活动", nextOrder())
-        addRow("暂无活动数据")
+        makeSection(s, "活动", nextOrder(), function(addRow)
+            addRow("暂无活动数据")
+        end)
     end
 
     do
         local qs = pd:FindFirstChild("Quests")
         local stv = qs and qs:FindFirstChild("State")
-        local addRow, _, addKeyRow, addQuestRow, _, _, qsec, _, _, _, _, _, clearQuest =
-            makeSection(s, "当前任务", nextOrder())
-
+        makeSection(s, "当前任务", nextOrder(), function(_, _, addKeyRow, addQuestRow, _, _, _, _, _, _, clearQuest)
         local function fillQuest()
             local list = {}
             if stv and stv:IsA("StringValue") and stv.Value ~= "" then
@@ -1992,23 +1990,28 @@ local function applyProfile(o)
                 fillQuest()
             end)
         end
+        end)
     end
 
-    do
-        local _, _, _, _, _, _, _, _, _, addButton = makeSection(s, "脚本管理", nextOrder())
+    makeSection(s, "脚本管理", nextOrder(), function(_, _, _, _, _, _, _, _, addButton)
         addButton("卸载脚本", function()
             local fn = getgenv().__PI_UNINSTALL
             if type(fn) == "function" then pcall(fn) end
         end)
-    end
+    end)
 
     finishSections()
     s.Parent = b
 
-    local okL, errL = pcall(startLive, o, liveWatches)
-    if not okL then
-        warn("[玩家信息] 实时刷新注册失败: " .. tostring(errL))
-    end
+    liveConns[#liveConns + 1] = o.Destroying:Connect(function()
+        local rg = getgenv().__PI_LIVE_REG
+        if type(rg) == "table" and rg[liveKey] then
+            for _, c in ipairs(rg[liveKey]) do pcall(function() c:Disconnect() end) end
+            rg[liveKey] = nil
+        end
+        local fm = getgenv().__PI_FADERS
+        if type(fm) == "table" then fm[liveKey] = nil end
+    end)
 
     local cb = hf and hf:FindFirstChild("CloseButton")
     if cb then
@@ -2080,6 +2083,7 @@ local function uninstallAll()
         end
         getgenv().__PI_LIVE_REG = nil
     end
+    getgenv().__PI_FADERS = nil
     local pp = main:FindFirstChild("PlayerProfile")
     if pp then
         local right = pp:FindFirstChild("PlayerInfoRight")
