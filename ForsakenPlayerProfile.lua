@@ -1273,6 +1273,66 @@ local function buildRight(o, p, pd)
         if cnt == 0 then addRow("无") end
     end)
 
+    makeSection(s, "当前角色与皮肤", nextOrder(), function(addRow, _, addKeyRow, _, addKV)
+        local killer = V(eq, "Killer")
+        local survivor = V(eq, "Survivor")
+        addKV("当前杀手", (type(killer) == "string" and killer ~= "") and zhName(killer) or "无")
+        addKV("当前幸存者", (type(survivor) == "string" and survivor ~= "") and zhName(survivor) or "无")
+        local skins = eq and eq:FindFirstChild("Skins")
+        local list = {}
+        if skins then
+            for _, c in ipairs(skins:GetChildren()) do
+                local ok, v = pcall(function() return c.Value end)
+                if ok and type(v) == "string" and v ~= "" then
+                    local dn = skinInfo(v)
+                    list[#list + 1] = zhName(c.Name) .. "：" .. trText(dn or v)
+                end
+            end
+        end
+        table.sort(list)
+        if #list == 0 then
+            addKV("已装备皮肤", "无")
+        else
+            addKV("已装备皮肤", table.concat(list, "、"))
+        end
+    end)
+
+    makeSection(s, "收藏", nextOrder(), function(addRow, _, addKeyRow, _, addKV)
+        local fav = pd:FindFirstChild("Favorites")
+        if not fav then
+            addRow("无")
+            return
+        end
+        local function favNames(folder)
+            local out = {}
+            if folder then
+                for _, c in ipairs(folder:GetChildren()) do
+                    if c:IsA("BoolValue") and c.Value then out[#out + 1] = zhName(c.Name) end
+                end
+            end
+            table.sort(out)
+            return out
+        end
+        local kList = favNames(fav:FindFirstChild("Killers"))
+        local sList = favNames(fav:FindFirstChild("Survivors"))
+        addKV("收藏杀手", #kList > 0 and table.concat(kList, "、") or "无")
+        addKV("收藏幸存者", #sList > 0 and table.concat(sList, "、") or "无")
+        local skF = fav:FindFirstChild("Skins")
+        local skins = {}
+        if skF then
+            for _, cf in ipairs(skF:GetChildren()) do
+                for _, sv in ipairs(cf:GetChildren()) do
+                    if sv:IsA("BoolValue") and sv.Value then
+                        local dn = skinInfo(sv.Name)
+                        skins[#skins + 1] = zhName(cf.Name) .. "：" .. trText(dn or sv.Name)
+                    end
+                end
+            end
+        end
+        table.sort(skins)
+        addKV("收藏皮肤", #skins > 0 and table.concat(skins, "、") or "无")
+    end)
+
     makeSection(s, "已装备表情", nextOrder(), function(addRow, _, addKeyRow, _, addKV)
         local list = slotsOf(V(eq, "Emotes"))
         if #list == 0 then
@@ -1766,12 +1826,18 @@ local function applyProfile(o)
         local gen = st and st:FindFirstChild("General")
         local cur = st and st:FindFirstChild("Currency")
         local tpVal = gen and gen:FindFirstChild("TimePlayed")
+        local expVal = gen and gen:FindFirstChild("EXPBoostTime")
         local moneyVal = cur and cur:FindFirstChild("Money")
         local rbxVal = cur and cur:FindFirstChild("RbxSpent")
         local netVal = cur and cur:FindFirstChild("NetWorth")
+        local function boostText()
+            local v = tonumber(V(gen, "EXPBoostTime")) or 0
+            return v > 0 and T(v) or "无"
+        end
 
         local _, devLbl = addKeyRow("当前设备", devText(), 0.5)
         local _, vipLbl = addKeyRow("VIP", vipText(), 0.3)
+        local _, boostLbl = addKeyRow("经验加成剩余", boostText(), 0.42)
         local _, timeLbl = addKeyRow("游戏时长", T(V(gen, "TimePlayed")), 0.42)
         local _, moneyLbl = addKeyRow("当前拥有金钱", n(V(cur, "Money")) .. "$", 0.4)
         local _, rbxLbl = addKeyRow("充值Robux", n(V(cur, "RbxSpent")) .. " R$", 0.42)
@@ -1779,6 +1845,16 @@ local function applyProfile(o)
 
         watchAttr(p, "Device", function() setText(devLbl, devText()) end)
         watchAttr(p, "VIP", function() setText(vipLbl, vipText()) end)
+        if expVal and expVal:IsA("ValueBase") then
+            local lastSec = math.floor(tonumber(expVal.Value) or 0)
+            watchValue(expVal, function()
+                local v = tonumber(expVal.Value) or 0
+                local sec = math.floor(v)
+                if sec == lastSec then return end
+                lastSec = sec
+                setText(boostLbl, v > 0 and T(v) or "无")
+            end)
+        end
         if tpVal and tpVal:IsA("ValueBase") then
             local lastSec = math.floor(tonumber(tpVal.Value) or 0)
             watchValue(tpVal, function()
