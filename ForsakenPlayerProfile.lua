@@ -1184,7 +1184,7 @@ local SETTING_GROUP_ZH = {
     MobileKeybinds = "移动端按键",
 }
 
-local function buildRight(o, p, pd, watchValue, setText)
+local function buildRight(o, p, pd, watchValue, setText, watchAttr)
     local old = o:FindFirstChild("PlayerInfoRight")
     if old then pcall(function() old:Destroy() end) end
 
@@ -1250,29 +1250,6 @@ local function buildRight(o, p, pd, watchValue, setText)
     local eq = pd:FindFirstChild("Equipped")
     local pur = pd:FindFirstChild("Purchased")
 
-    makeSection(s, "旧版里程碑", nextOrder(), function(addRow, _, addKeyRow)
-        local ad = pd:FindFirstChild("AchievementsData")
-        local cnt = 0
-        if ad then
-            local items = {}
-            for _, v in ipairs(ad:GetChildren()) do
-                local nm = v.Name
-                if #nm > 16 and nm:sub(-16) == "LegacyMilestones" then
-                    items[#items + 1] = v
-                end
-            end
-            table.sort(items, function(a, b2) return a.Name < b2.Name end)
-            for _, v in ipairs(items) do
-                local char = v.Name:sub(1, #v.Name - 16)
-                local ok, val = pcall(function() return v.Value end)
-                if not ok then val = 0 end
-                addKeyRow(zhName(char), tostring(val), 0.4)
-                cnt = cnt + 1
-            end
-        end
-        if cnt == 0 then addRow("无") end
-    end)
-
     makeSection(s, "当前角色与皮肤", nextOrder(), function(addRow, _, addKeyRow, _, _, addSub, _, _, _, addItem)
         local function roleText(v)
             if type(v) ~= "string" or v == "" then return "无" end
@@ -1317,7 +1294,7 @@ local function buildRight(o, p, pd, watchValue, setText)
         end
     end)
 
-    makeSection(s, "收藏", nextOrder(), function(addRow, _, addKeyRow, _, _, addSub, _, _, _, addItem)
+    makeSection(s, "收藏的角色与皮肤", nextOrder(), function(addRow, _, addKeyRow, _, _, addSub, _, _, _, addItem)
         local fav = pd:FindFirstChild("Favorites")
         if not fav then
             addRow("无")
@@ -1366,19 +1343,45 @@ local function buildRight(o, p, pd, watchValue, setText)
         end
     end)
 
-    makeSection(s, "好友", nextOrder(), function(addRow, _, addKeyRow)
-        local _, countLbl = addKeyRow("好友总数", "查询中…", 0.42)
-        task.spawn(function()
-            local ok, res = pcall(function()
-                return game:HttpGet("https://friends.roblox.com/v1/users/" .. tostring(p.UserId) .. "/friends/count")
-            end)
-            if not ok or type(res) ~= "string" then
-                if setText then setText(countLbl, "未知") end
-                return
+    makeSection(s, "旧版里程碑", nextOrder(), function(addRow, _, addKeyRow)
+        local ad = pd:FindFirstChild("AchievementsData")
+        local cnt = 0
+        if ad then
+            local items = {}
+            for _, v in ipairs(ad:GetChildren()) do
+                local nm = v.Name
+                if #nm > 16 and nm:sub(-16) == "LegacyMilestones" then
+                    items[#items + 1] = v
+                end
             end
-            local cnt = res:match('"count":(%d+)')
-            if setText then setText(countLbl, cnt or "未知") end
-        end)
+            table.sort(items, function(a, b2) return a.Name < b2.Name end)
+            for _, v in ipairs(items) do
+                local char = v.Name:sub(1, #v.Name - 16)
+                local ok, val = pcall(function() return v.Value end)
+                if not ok then val = 0 end
+                addKeyRow(zhName(char), tostring(val), 0.4)
+                cnt = cnt + 1
+            end
+        end
+        if cnt == 0 then addRow("无") end
+    end)
+
+    makeSection(s, "好友", nextOrder(), function(addRow, _, addKeyRow)
+        local function boostVal()
+            return tonumber(p:GetAttribute("FriendBoost")) or 0
+        end
+        local function serverFriendText()
+            local v = boostVal()
+            if v <= 0 then return "无" end
+            local n = math.floor(v * 10 + 0.5)
+            if n < 1 then n = 1 end
+            if n >= 2 then return "有（2 个以上）" end
+            return "有（1 个）"
+        end
+        local _, lbl = addKeyRow("本服好友", serverFriendText(), 0.42)
+        if watchAttr and setText then
+            watchAttr(p, "FriendBoost", function() setText(lbl, serverFriendText()) end)
+        end
     end)
 
     makeSection(s, "已装备表情", nextOrder(), function(addRow, _, addKeyRow, _, addKV)
@@ -2165,7 +2168,7 @@ local function applyProfile(o)
         end
     end
 
-    local okR, errR = pcall(buildRight, o, p, pd, watchValue, setText)
+    local okR, errR = pcall(buildRight, o, p, pd, watchValue, setText, watchAttr)
     if not okR then
         warn("[玩家信息] 右侧栏构建失败: " .. tostring(errR))
     end
