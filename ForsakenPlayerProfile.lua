@@ -15,6 +15,12 @@ do
             getgenv().__PI_TPL_ORIG_SIZE = tpl.Size
         end
         tpl.Size = UDim2.new(0, FIT_W, 0, FIT_H)
+        local sf = tpl:FindFirstChild("SideFrame")
+        local sbg = sf and sf:FindFirstChild("Background")
+        local sol = sbg and sbg:FindFirstChild("Outline")
+        if sol and sol:IsA("ImageLabel") and sol.ScaleType == Enum.ScaleType.Slice then
+            sol.SliceCenter = Rect.new(16, 16, 397, 846)
+        end
     end
 end
 
@@ -1184,6 +1190,18 @@ local SETTING_GROUP_ZH = {
     MobileKeybinds = "移动端按键",
 }
 
+local SIDE_SLICE = Rect.new(16, 16, 397, 846)
+local function fixSideOutline(side)
+    if not side then return end
+    local bg = side:FindFirstChild("Background")
+    local ol = bg and bg:FindFirstChild("Outline")
+    if ol and ol:IsA("ImageLabel") and ol.ScaleType == Enum.ScaleType.Slice then
+        if ol.SliceCenter ~= SIDE_SLICE then
+            ol.SliceCenter = SIDE_SLICE
+        end
+    end
+end
+
 local function buildRight(o, p, pd, watchValue, setText, watchAttr)
     local old = o:FindFirstChild("PlayerInfoRight")
     if old then pcall(function() old:Destroy() end) end
@@ -1202,6 +1220,7 @@ local function buildRight(o, p, pd, watchValue, setText, watchAttr)
     side.Size = tplSide.Size
     side.ZIndex = 3
     side.Visible = true
+    fixSideOutline(side)
     side.Parent = o
 
     local b = side:FindFirstChild("BodyFrame")
@@ -1857,6 +1876,7 @@ local function applyProfile(o)
     side.Size = tplSide.Size
     side.ZIndex = 3
     side.Visible = true
+    fixSideOutline(side)
     side.Parent = o
     local b = side:FindFirstChild("BodyFrame")
     if not b then side:Destroy() return end
