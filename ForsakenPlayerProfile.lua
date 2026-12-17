@@ -1366,7 +1366,7 @@ local function buildRight(o, p, pd, watchValue, setText, watchAttr)
         if cnt == 0 then addRow("无") end
     end)
 
-    makeSection(s, "地图胜场", nextOrder(), function(addRow, _, addKeyRow, _, _, _, _, _, _, addItem)
+    makeSection(s, "地图胜场", nextOrder(), function(addRow, _, addKeyRow, _, _, addSub)
         local prof = pd:FindFirstChild("Profile")
         local mw = prof and prof:FindFirstChild("MapWins")
         if not mw then
@@ -1398,30 +1398,32 @@ local function buildRight(o, p, pd, watchValue, setText, watchAttr)
             local kv = d:FindFirstChild("Killer")
             if kv and kv:IsA("ValueBase") then kN = tonumber(kv.Value) or 0 end
             if sN > 0 or kN > 0 then
-                local parts = {}
-                if sN > 0 then parts[#parts + 1] = "幸存者 " .. sN end
-                if kN > 0 then parts[#parts + 1] = "杀手 " .. kN end
-                list[#list + 1] = { total = sN + kN, text = mapZh(d.Name) .. "（" .. table.concat(parts, " / ") .. "）" }
+                list[#list + 1] = { total = sN + kN, name = mapZh(d.Name), s = sN, k = kN }
             end
         end
         table.sort(list, function(a, b2)
             if a.total ~= b2.total then return a.total > b2.total end
-            return a.text < b2.text
+            return a.name < b2.name
         end)
         if #list == 0 then
             addRow("无")
         else
-            for _, it in ipairs(list) do addItem(it.text) end
+            addSub("幸存者 / 杀手")
+            for _, it in ipairs(list) do
+                addKeyRow(it.name, it.s .. " / " .. it.k, 0.3)
+            end
         end
     end)
 
     makeSection(s, "其他", nextOrder(), function(addRow, _, addKeyRow)
         local function gearsText()
+            if p:GetAttribute("MatchState") ~= "Playing" then return "不在局内" end
             return tostring(tonumber(p:GetAttribute("Gears")) or 0)
         end
-        local _, lbl = addKeyRow("齿轮", gearsText(), 0.3)
+        local _, lbl = addKeyRow("当前拥有齿轮数量", gearsText(), 0.3)
         if watchAttr and setText then
             watchAttr(p, "Gears", function() setText(lbl, gearsText()) end)
+            watchAttr(p, "MatchState", function() setText(lbl, gearsText()) end)
         end
     end)
 
