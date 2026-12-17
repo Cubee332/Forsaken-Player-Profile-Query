@@ -1366,7 +1366,7 @@ local function buildRight(o, p, pd, watchValue, setText, watchAttr)
         if cnt == 0 then addRow("无") end
     end)
 
-    makeSection(s, "地图胜场", nextOrder(), function(addRow, _, addKeyRow, _, _, addSub)
+    makeSection(s, "地图胜场", nextOrder(), function(addRow)
         local prof = pd:FindFirstChild("Profile")
         local mw = prof and prof:FindFirstChild("MapWins")
         if not mw then
@@ -1408,9 +1408,8 @@ local function buildRight(o, p, pd, watchValue, setText, watchAttr)
         if #list == 0 then
             addRow("无")
         else
-            addSub("幸存者 / 杀手")
             for _, it in ipairs(list) do
-                addKeyRow(it.name, it.s .. " / " .. it.k, 0.3)
+                addRow(it.name, nil, "幸存者 " .. it.s .. " / 杀手 " .. it.k)
             end
         end
     end)
