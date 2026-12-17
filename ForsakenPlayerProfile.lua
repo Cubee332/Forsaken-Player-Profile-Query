@@ -1366,6 +1366,21 @@ local function buildRight(o, p, pd, watchValue, setText)
         end
     end)
 
+    makeSection(s, "好友", nextOrder(), function(addRow, _, addKeyRow)
+        local _, countLbl = addKeyRow("好友总数", "查询中…", 0.42)
+        task.spawn(function()
+            local ok, res = pcall(function()
+                return game:HttpGet("https://friends.roblox.com/v1/users/" .. tostring(p.UserId) .. "/friends/count")
+            end)
+            if not ok or type(res) ~= "string" then
+                if setText then setText(countLbl, "未知") end
+                return
+            end
+            local cnt = res:match('"count":(%d+)')
+            if setText then setText(countLbl, cnt or "未知") end
+        end)
+    end)
+
     makeSection(s, "已装备表情", nextOrder(), function(addRow, _, addKeyRow, _, addKV)
         local list = slotsOf(V(eq, "Emotes"))
         if #list == 0 then
@@ -1883,7 +1898,6 @@ local function applyProfile(o)
         local _, boostLbl = addKeyRow("经验加成剩余", boostText(), 0.42)
         local _, matchLbl = addKeyRow("对局状态", matchText(), 0.42)
         local _, fboostLbl = addKeyRow("好友加成", friendBoostText(), 0.42)
-        local _, friendLbl = addKeyRow("与我是好友", "查询中…", 0.5)
         local _, timeLbl = addKeyRow("游戏时长", T(V(gen, "TimePlayed")), 0.42)
         local _, moneyLbl = addKeyRow("当前拥有金钱", n(V(cur, "Money")) .. "$", 0.4)
         local _, rbxLbl = addKeyRow("充值Robux", n(V(cur, "RbxSpent")) .. " R$", 0.42)
@@ -1893,15 +1907,6 @@ local function applyProfile(o)
         watchAttr(p, "VIP", function() setText(vipLbl, vipText()) end)
         watchAttr(p, "MatchState", function() setText(matchLbl, matchText()) end)
         watchAttr(p, "FriendBoost", function() setText(fboostLbl, friendBoostText()) end)
-        task.spawn(function()
-            local ok, res = pcall(function() return p:IsFriendsWith(lp.UserId) end)
-            if isStale() or not o.Parent then return end
-            if ok then
-                setText(friendLbl, res and "是" or "否")
-            else
-                setText(friendLbl, "未知")
-            end
-        end)
         if expVal and expVal:IsA("ValueBase") then
             local lastSec = math.floor(tonumber(expVal.Value) or 0)
             watchValue(expVal, function()
