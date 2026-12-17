@@ -1282,17 +1282,17 @@ local function buildRight(o, p, pd, watchValue, setText)
         local forcedRandom = workspace:GetAttribute("ForcedServerGamemode") == "Randomizer"
         local killerVal = eq and eq:FindFirstChild("Killer")
         local survivorVal = eq and eq:FindFirstChild("Survivor")
-        local _, killerLbl = addKeyRow("当前装备杀手", forcedRandom and "随机" or roleText(V(eq, "Killer")), 0.62)
-        local _, survLbl = addKeyRow("当前装备幸存者", forcedRandom and "随机" or roleText(V(eq, "Survivor")), 0.68)
+        local killerItem = addItem("当前装备杀手：" .. (forcedRandom and "随机" or roleText(V(eq, "Killer"))))
+        local survItem = addItem("当前装备幸存者：" .. (forcedRandom and "随机" or roleText(V(eq, "Survivor"))))
         if watchValue and setText then
             if killerVal then
                 watchValue(killerVal, function()
-                    setText(killerLbl, forcedRandom and "随机" or roleText(killerVal.Value))
+                    setText(killerItem, "  当前装备杀手：" .. (forcedRandom and "随机" or roleText(killerVal.Value)))
                 end)
             end
             if survivorVal then
                 watchValue(survivorVal, function()
-                    setText(survLbl, forcedRandom and "随机" or roleText(survivorVal.Value))
+                    setText(survItem, "  当前装备幸存者：" .. (forcedRandom and "随机" or roleText(survivorVal.Value)))
                 end)
             end
         end
@@ -1867,10 +1867,23 @@ local function applyProfile(o)
             local v = tonumber(V(gen, "EXPBoostTime")) or 0
             return v > 0 and T(v) or "无"
         end
+        local function matchText()
+            local v = p:GetAttribute("MatchState")
+            if v == nil then return "未知" end
+            return ({ Lobby = "大厅", Playing = "游戏中", Intermission = "准备中" })[v] or tostring(v)
+        end
+        local function friendBoostText()
+            local v = tonumber(p:GetAttribute("FriendBoost")) or 0
+            if v <= 0 then return "无" end
+            return string.format("+%d%%", math.floor(v * 100 + 0.5))
+        end
 
         local _, devLbl = addKeyRow("当前设备", devText(), 0.5)
         local _, vipLbl = addKeyRow("VIP", vipText(), 0.3)
         local _, boostLbl = addKeyRow("经验加成剩余", boostText(), 0.42)
+        local _, matchLbl = addKeyRow("对局状态", matchText(), 0.42)
+        local _, fboostLbl = addKeyRow("好友加成", friendBoostText(), 0.42)
+        local _, friendLbl = addKeyRow("与我是好友", "查询中…", 0.5)
         local _, timeLbl = addKeyRow("游戏时长", T(V(gen, "TimePlayed")), 0.42)
         local _, moneyLbl = addKeyRow("当前拥有金钱", n(V(cur, "Money")) .. "$", 0.4)
         local _, rbxLbl = addKeyRow("充值Robux", n(V(cur, "RbxSpent")) .. " R$", 0.42)
@@ -1878,6 +1891,17 @@ local function applyProfile(o)
 
         watchAttr(p, "Device", function() setText(devLbl, devText()) end)
         watchAttr(p, "VIP", function() setText(vipLbl, vipText()) end)
+        watchAttr(p, "MatchState", function() setText(matchLbl, matchText()) end)
+        watchAttr(p, "FriendBoost", function() setText(fboostLbl, friendBoostText()) end)
+        task.spawn(function()
+            local ok, res = pcall(function() return p:IsFriendsWith(lp.UserId) end)
+            if isStale() or not o.Parent then return end
+            if ok then
+                setText(friendLbl, res and "是" or "否")
+            else
+                setText(friendLbl, "未知")
+            end
+        end)
         if expVal and expVal:IsA("ValueBase") then
             local lastSec = math.floor(tonumber(expVal.Value) or 0)
             watchValue(expVal, function()
