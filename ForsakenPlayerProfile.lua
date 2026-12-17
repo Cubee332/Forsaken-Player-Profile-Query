@@ -1378,7 +1378,7 @@ local function buildRight(o, p, pd, watchValue, setText, watchAttr)
             if n >= 2 then return "有（2 个以上）" end
             return "有（1 个）"
         end
-        local _, lbl = addKeyRow("本服好友", serverFriendText(), 0.42)
+        local _, lbl = addKeyRow("当前服务器好友", serverFriendText(), 0.42)
         if watchAttr and setText then
             watchAttr(p, "FriendBoost", function() setText(lbl, serverFriendText()) end)
         end
@@ -1442,59 +1442,6 @@ local function buildRight(o, p, pd, watchValue, setText, watchAttr)
                 names[#names + 1] = trText(stickerInfo(item.Name, packName))
             end
             addKV("包含贴纸", table.concat(names, "、"))
-        end
-    end)
-
-    makeSection(s, "游戏设置", nextOrder(), function(addRow, _, addKeyRow, _, addKV, addSub)
-        local st = pd:FindFirstChild("Settings")
-        if not st then
-            addRow("无")
-        else
-            local function addGroup(gname)
-                local g = st:FindFirstChild(gname)
-                if not g then return end
-                addSub(SETTING_GROUP_ZH[gname] or gname)
-                for _, v in ipairs(g:GetChildren()) do
-                    local ok, val = pcall(function() return v.Value end)
-                    if not ok then val = "?" end
-                    addKV(settingZh(v.Name), settingValueZh(val))
-                end
-            end
-
-            for _, gname in ipairs({"Game", "Audio", "Accessibility", "Customization", "Advanced", "Optimization", "Emote", "Privacy"}) do
-                addGroup(gname)
-            end
-
-            local kb = st:FindFirstChild("Keybinds")
-            if kb then
-                local pcKeys, padKeys = {}, {}
-                for _, v in ipairs(kb:GetChildren()) do
-                    local ok, val = pcall(function() return v.Value end)
-                    if not ok then val = "?" end
-                    local isPad = v.Name:find("Console", 1, true) ~= nil or v.Name:find("~", 1, true) ~= nil
-                    local label = settingZh((v.Name:gsub("~Console", ""):gsub("Console$", "")))
-                    local entry = { label = label, value = settingValueZh(val), raw = v.Name }
-                    if isPad then
-                        padKeys[#padKeys + 1] = entry
-                    else
-                        pcKeys[#pcKeys + 1] = entry
-                    end
-                end
-                addSub("按键绑定（电脑）")
-                if #pcKeys == 0 then
-                    addKV("无", "")
-                else
-                    for _, e in ipairs(pcKeys) do addKV(e.label, e.value) end
-                end
-                addSub("按键绑定（手柄）")
-                if #padKeys == 0 then
-                    addKV("无", "")
-                else
-                    for _, e in ipairs(padKeys) do addKV(e.label, e.value) end
-                end
-            end
-
-            addGroup("MobileKeybinds")
         end
     end)
 
@@ -1604,6 +1551,59 @@ local function buildRight(o, p, pd, watchValue, setText, watchAttr)
             end
         end)
     end
+
+    makeSection(s, "游戏设置", nextOrder(), function(addRow, _, addKeyRow, _, addKV, addSub)
+        local st = pd:FindFirstChild("Settings")
+        if not st then
+            addRow("无")
+        else
+            local function addGroup(gname)
+                local g = st:FindFirstChild(gname)
+                if not g then return end
+                addSub(SETTING_GROUP_ZH[gname] or gname)
+                for _, v in ipairs(g:GetChildren()) do
+                    local ok, val = pcall(function() return v.Value end)
+                    if not ok then val = "?" end
+                    addKV(settingZh(v.Name), settingValueZh(val))
+                end
+            end
+
+            for _, gname in ipairs({"Game", "Audio", "Accessibility", "Customization", "Advanced", "Optimization", "Emote", "Privacy"}) do
+                addGroup(gname)
+            end
+
+            local kb = st:FindFirstChild("Keybinds")
+            if kb then
+                local pcKeys, padKeys = {}, {}
+                for _, v in ipairs(kb:GetChildren()) do
+                    local ok, val = pcall(function() return v.Value end)
+                    if not ok then val = "?" end
+                    local isPad = v.Name:find("Console", 1, true) ~= nil or v.Name:find("~", 1, true) ~= nil
+                    local label = settingZh((v.Name:gsub("~Console", ""):gsub("Console$", "")))
+                    local entry = { label = label, value = settingValueZh(val), raw = v.Name }
+                    if isPad then
+                        padKeys[#padKeys + 1] = entry
+                    else
+                        pcKeys[#pcKeys + 1] = entry
+                    end
+                end
+                addSub("按键绑定（电脑）")
+                if #pcKeys == 0 then
+                    addKV("无", "")
+                else
+                    for _, e in ipairs(pcKeys) do addKV(e.label, e.value) end
+                end
+                addSub("按键绑定（手柄）")
+                if #padKeys == 0 then
+                    addKV("无", "")
+                else
+                    for _, e in ipairs(padKeys) do addKV(e.label, e.value) end
+                end
+            end
+
+            addGroup("MobileKeybinds")
+        end
+    end)
 
     local cb = hf and hf:FindFirstChild("CloseButton")
     if cb then
