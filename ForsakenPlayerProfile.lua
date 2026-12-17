@@ -1409,7 +1409,7 @@ local function buildRight(o, p, pd, watchValue, setText, watchAttr)
             addRow("无")
         else
             for _, it in ipairs(list) do
-                addRow(it.name, nil, "幸存者 " .. it.s .. " / 杀手 " .. it.k)
+                addRow(it.name, nil, "幸存者胜 " .. it.s .. " 场 · 杀手胜 " .. it.k .. " 场")
             end
         end
     end)
