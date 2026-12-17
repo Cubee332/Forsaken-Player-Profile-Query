@@ -1366,34 +1366,6 @@ local function buildRight(o, p, pd, watchValue, setText, watchAttr)
         if cnt == 0 then addRow("无") end
     end)
 
-    makeSection(s, "当前服务器好友数量", nextOrder(), function(addRow, _, addKeyRow)
-        local function boostVal()
-            return tonumber(p:GetAttribute("FriendBoost")) or 0
-        end
-        local function serverFriendText()
-            local v = boostVal()
-            if v <= 0 then return "无" end
-            local n = math.floor(v * 10 + 0.5)
-            if n < 1 then n = 1 end
-            if n >= 2 then return "有（2 个以上）" end
-            return "有（1 个）"
-        end
-        local _, lbl = addKeyRow("当前服务器好友", serverFriendText(), 0.42)
-        if watchAttr and setText then
-            watchAttr(p, "FriendBoost", function() setText(lbl, serverFriendText()) end)
-        end
-    end)
-
-    makeSection(s, "其他", nextOrder(), function(addRow, _, addKeyRow)
-        local function gearsText()
-            return tostring(tonumber(p:GetAttribute("Gears")) or 0)
-        end
-        local _, lbl = addKeyRow("齿轮", gearsText(), 0.3)
-        if watchAttr and setText then
-            watchAttr(p, "Gears", function() setText(lbl, gearsText()) end)
-        end
-    end)
-
     makeSection(s, "地图胜场", nextOrder(), function(addRow, _, addKeyRow, _, _, _, _, _, _, addItem)
         local prof = pd:FindFirstChild("Profile")
         local mw = prof and prof:FindFirstChild("MapWins")
@@ -1429,7 +1401,7 @@ local function buildRight(o, p, pd, watchValue, setText, watchAttr)
                 local parts = {}
                 if sN > 0 then parts[#parts + 1] = "幸存者 " .. sN end
                 if kN > 0 then parts[#parts + 1] = "杀手 " .. kN end
-                list[#list + 1] = { total = sN + kN, text = mapZh(d.Name) .. "：" .. table.concat(parts, " / ") }
+                list[#list + 1] = { total = sN + kN, text = mapZh(d.Name) .. "（" .. table.concat(parts, " / ") .. "）" }
             end
         end
         table.sort(list, function(a, b2)
@@ -1440,6 +1412,16 @@ local function buildRight(o, p, pd, watchValue, setText, watchAttr)
             addRow("无")
         else
             for _, it in ipairs(list) do addItem(it.text) end
+        end
+    end)
+
+    makeSection(s, "其他", nextOrder(), function(addRow, _, addKeyRow)
+        local function gearsText()
+            return tostring(tonumber(p:GetAttribute("Gears")) or 0)
+        end
+        local _, lbl = addKeyRow("齿轮", gearsText(), 0.3)
+        if watchAttr and setText then
+            watchAttr(p, "Gears", function() setText(lbl, gearsText()) end)
         end
     end)
 
