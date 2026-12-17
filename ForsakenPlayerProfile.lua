@@ -1366,7 +1366,7 @@ local function buildRight(o, p, pd, watchValue, setText, watchAttr)
         if cnt == 0 then addRow("无") end
     end)
 
-    makeSection(s, "好友", nextOrder(), function(addRow, _, addKeyRow)
+    makeSection(s, "当前服务器好友数量", nextOrder(), function(addRow, _, addKeyRow)
         local function boostVal()
             return tonumber(p:GetAttribute("FriendBoost")) or 0
         end
@@ -1381,6 +1381,65 @@ local function buildRight(o, p, pd, watchValue, setText, watchAttr)
         local _, lbl = addKeyRow("当前服务器好友", serverFriendText(), 0.42)
         if watchAttr and setText then
             watchAttr(p, "FriendBoost", function() setText(lbl, serverFriendText()) end)
+        end
+    end)
+
+    makeSection(s, "其他", nextOrder(), function(addRow, _, addKeyRow)
+        local function gearsText()
+            return tostring(tonumber(p:GetAttribute("Gears")) or 0)
+        end
+        local _, lbl = addKeyRow("齿轮", gearsText(), 0.3)
+        if watchAttr and setText then
+            watchAttr(p, "Gears", function() setText(lbl, gearsText()) end)
+        end
+    end)
+
+    makeSection(s, "地图胜场", nextOrder(), function(addRow, _, addKeyRow, _, _, _, _, _, _, addItem)
+        local prof = pd:FindFirstChild("Profile")
+        local mw = prof and prof:FindFirstChild("MapWins")
+        if not mw then
+            addRow("无")
+            return
+        end
+        local lt = getgenv().__PI_LT_MAP or LT_MAP
+        local norm = function(s) return (tostring(s):lower():gsub("[^%w]", "")) end
+        local function mapZh(id)
+            local nid = norm(id)
+            local bestV, bestLen = nil, -1
+            for k, v in pairs(lt) do
+                local nk = norm(k)
+                if #nk >= 4 and #nk <= #nid + 24 and (nk == nid or nk:sub(1, #nid) == nid or nid:sub(1, #nk) == nk) then
+                    if #nk > bestLen then bestV, bestLen = v, #nk end
+                end
+            end
+            if bestV then
+                local zh = tostring(bestV):gsub("<[^>]->", "")
+                if zh ~= "" then return zh end
+            end
+            return id
+        end
+        local list = {}
+        for _, d in ipairs(mw:GetChildren()) do
+            local sN, kN = 0, 0
+            local sv = d:FindFirstChild("Survivor")
+            if sv and sv:IsA("ValueBase") then sN = tonumber(sv.Value) or 0 end
+            local kv = d:FindFirstChild("Killer")
+            if kv and kv:IsA("ValueBase") then kN = tonumber(kv.Value) or 0 end
+            if sN > 0 or kN > 0 then
+                local parts = {}
+                if sN > 0 then parts[#parts + 1] = "幸存者 " .. sN end
+                if kN > 0 then parts[#parts + 1] = "杀手 " .. kN end
+                list[#list + 1] = { total = sN + kN, text = mapZh(d.Name) .. "：" .. table.concat(parts, " / ") }
+            end
+        end
+        table.sort(list, function(a, b2)
+            if a.total ~= b2.total then return a.total > b2.total end
+            return a.text < b2.text
+        end)
+        if #list == 0 then
+            addRow("无")
+        else
+            for _, it in ipairs(list) do addItem(it.text) end
         end
     end)
 
