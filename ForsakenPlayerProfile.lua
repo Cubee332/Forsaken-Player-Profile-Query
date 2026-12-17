@@ -61,13 +61,13 @@ local function hasMarker(fn, depth, seen)
     if not ok or type(ups) ~= "table" then return false end
     for _, v in pairs(ups) do
         if type(v) == "string" then
-            if v == "神秘信息" or v:find("杀手等级", 1, true) or v:find(MARKER, 1, true) then
+            if v:find(MARKER, 1, true) then
                 return true
             end
         elseif type(v) == "table" then
             for _, vv in pairs(v) do
                 if type(vv) == "string" then
-                    if vv == "神秘信息" or vv:find("杀手等级", 1, true) or vv:find(MARKER, 1, true) then
+                    if vv:find(MARKER, 1, true) then
                         return true
                     end
                 end
@@ -2136,13 +2136,6 @@ local function uninstallAll()
     getgenv().__PI_UNINSTALL = nil
 end
 getgenv().__PI_UNINSTALL = uninstallAll
-
-do
-    for _, n in ipairs({"PlayerSearchSideFrame", "PlayerInfoSearchButton"}) do
-        local old = main:FindFirstChild(n)
-        if old then old:Destroy() end
-    end
-end
 
 local conn = main.ChildAdded:Connect(function(o)
     if isStale() then return end
