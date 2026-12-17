@@ -1184,7 +1184,7 @@ local SETTING_GROUP_ZH = {
     MobileKeybinds = "移动端按键",
 }
 
-local function buildRight(o, p, pd)
+local function buildRight(o, p, pd, watchValue, setText)
     local old = o:FindFirstChild("PlayerInfoRight")
     if old then pcall(function() old:Destroy() end) end
 
@@ -1273,11 +1273,29 @@ local function buildRight(o, p, pd)
         if cnt == 0 then addRow("无") end
     end)
 
-    makeSection(s, "当前角色与皮肤", nextOrder(), function(addRow, _, addKeyRow, _, addKV)
-        local killer = V(eq, "Killer")
-        local survivor = V(eq, "Survivor")
-        addKV("当前杀手", (type(killer) == "string" and killer ~= "") and zhName(killer) or "无")
-        addKV("当前幸存者", (type(survivor) == "string" and survivor ~= "") and zhName(survivor) or "无")
+    makeSection(s, "当前角色与皮肤", nextOrder(), function(addRow, _, addKeyRow, _, _, addSub, _, _, _, addItem)
+        local function roleText(v)
+            if type(v) ~= "string" or v == "" then return "无" end
+            if v == "Randomized" then return "随机" end
+            return zhName(v)
+        end
+        local forcedRandom = workspace:GetAttribute("ForcedServerGamemode") == "Randomizer"
+        local killerVal = eq and eq:FindFirstChild("Killer")
+        local survivorVal = eq and eq:FindFirstChild("Survivor")
+        local _, killerLbl = addKeyRow("当前装备杀手", forcedRandom and "随机" or roleText(V(eq, "Killer")), 0.62)
+        local _, survLbl = addKeyRow("当前装备幸存者", forcedRandom and "随机" or roleText(V(eq, "Survivor")), 0.68)
+        if watchValue and setText then
+            if killerVal then
+                watchValue(killerVal, function()
+                    setText(killerLbl, forcedRandom and "随机" or roleText(killerVal.Value))
+                end)
+            end
+            if survivorVal then
+                watchValue(survivorVal, function()
+                    setText(survLbl, forcedRandom and "随机" or roleText(survivorVal.Value))
+                end)
+            end
+        end
         local skins = eq and eq:FindFirstChild("Skins")
         local list = {}
         if skins then
@@ -1285,19 +1303,21 @@ local function buildRight(o, p, pd)
                 local ok, v = pcall(function() return c.Value end)
                 if ok and type(v) == "string" and v ~= "" then
                     local dn = skinInfo(v)
-                    list[#list + 1] = zhName(c.Name) .. "：" .. trText(dn or v)
+                    list[#list + 1] = trText(dn or v) .. "（" .. zhName(c.Name) .. "）"
                 end
             end
         end
         table.sort(list)
         if #list == 0 then
-            addKV("已装备皮肤", "无")
+            addSub("已装备皮肤")
+            addRow("无")
         else
-            addKV("已装备皮肤", table.concat(list, "、"))
+            addSub("已装备皮肤（" .. #list .. "）")
+            for _, nm in ipairs(list) do addItem(nm) end
         end
     end)
 
-    makeSection(s, "收藏", nextOrder(), function(addRow, _, addKeyRow, _, addKV)
+    makeSection(s, "收藏", nextOrder(), function(addRow, _, addKeyRow, _, _, addSub, _, _, _, addItem)
         local fav = pd:FindFirstChild("Favorites")
         if not fav then
             addRow("无")
@@ -1315,8 +1335,6 @@ local function buildRight(o, p, pd)
         end
         local kList = favNames(fav:FindFirstChild("Killers"))
         local sList = favNames(fav:FindFirstChild("Survivors"))
-        addKV("收藏杀手", #kList > 0 and table.concat(kList, "、") or "无")
-        addKV("收藏幸存者", #sList > 0 and table.concat(sList, "、") or "无")
         local skF = fav:FindFirstChild("Skins")
         local skins = {}
         if skF then
@@ -1324,13 +1342,28 @@ local function buildRight(o, p, pd)
                 for _, sv in ipairs(cf:GetChildren()) do
                     if sv:IsA("BoolValue") and sv.Value then
                         local dn = skinInfo(sv.Name)
-                        skins[#skins + 1] = zhName(cf.Name) .. "：" .. trText(dn or sv.Name)
+                        skins[#skins + 1] = trText(dn or sv.Name) .. "（" .. zhName(cf.Name) .. "）"
                     end
                 end
             end
         end
         table.sort(skins)
-        addKV("收藏皮肤", #skins > 0 and table.concat(skins, "、") or "无")
+        if #kList == 0 and #sList == 0 and #skins == 0 then
+            addRow("无")
+            return
+        end
+        if #kList > 0 then
+            addSub("收藏杀手（" .. #kList .. "）")
+            for _, nm in ipairs(kList) do addItem(nm) end
+        end
+        if #sList > 0 then
+            addSub("收藏幸存者（" .. #sList .. "）")
+            for _, nm in ipairs(sList) do addItem(nm) end
+        end
+        if #skins > 0 then
+            addSub("收藏皮肤（" .. #skins .. "）")
+            for _, nm in ipairs(skins) do addItem(nm) end
+        end
     end)
 
     makeSection(s, "已装备表情", nextOrder(), function(addRow, _, addKeyRow, _, addKV)
@@ -2103,7 +2136,7 @@ local function applyProfile(o)
         end
     end
 
-    local okR, errR = pcall(buildRight, o, p, pd)
+    local okR, errR = pcall(buildRight, o, p, pd, watchValue, setText)
     if not okR then
         warn("[玩家信息] 右侧栏构建失败: " .. tostring(errR))
     end
